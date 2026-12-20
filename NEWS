@@ -1,3 +1,15 @@
+CHANGES IN VERSION 2.49.0
+-------------------------
+
+BUG FIXES
+
+    o Fix integer overflow in sum() on a CompressedIntegerList: a group
+      whose sum doesn't fit in a 32-bit int now gets silently promoted to
+      a double, like base R's own sum() on an integer vector, instead of
+      silently wrapping around to a wrong (and often negative) value.
+      See #68.
+
+
 CHANGES IN VERSION 2.48.0
 -------------------------
 
