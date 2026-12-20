@@ -56,10 +56,57 @@ SEXP C_sum_CompressedLogicalList(SEXP x, SEXP na_rm)
 	PARTITIONED_SUM(Rboolean, LOGICAL, INTSXP, INTEGER, val == NA_LOGICAL);
 }
 
-/* --- .Call ENTRY POINT --- */
+/* --- .Call ENTRY POINT ---
+ * Like base R's sum() on an integer vector, the per-group sum can overflow
+ * the range of a 32-bit int (e.g. 2 values close to .Machine$integer.max
+ * already do it). We accumulate in a double and only fall back to a
+ * double result (for *all* groups, to keep a single, non-mixed answer
+ * type) if at least one group's sum doesn't fit in an int.
+ */
 SEXP C_sum_CompressedIntegerList(SEXP x, SEXP na_rm)
 {
-	PARTITIONED_SUM(int, INTEGER, INTSXP, INTEGER, val == NA_INTEGER);
+	SEXP unlistData = _get_CompressedList_unlistData(x);
+	SEXP partitioning = _get_CompressedList_partitioning(x);
+	SEXP ends = _get_PartitioningByEnd_end(partitioning);
+	Rboolean _na_rm = asLogical(na_rm);
+	int ans_len = length(ends);
+	double *sums = (double *) R_alloc(ans_len, sizeof(double));
+	int *is_na = (int *) R_alloc(ans_len, sizeof(int));
+	Rboolean overflow = FALSE;
+	int prev_end = 0;
+	for (int i = 0; i < ans_len; i++) {
+		int end = INTEGER(ends)[i];
+		double summary = 0.0;
+		is_na[i] = 0;
+		for (int j = prev_end; j < end; j++) {
+			int val = INTEGER(unlistData)[j];
+			if (val == NA_INTEGER) {
+				if (_na_rm) {
+					continue;
+				} else {
+					is_na[i] = 1;
+					break;
+				}
+			}
+			summary += (double) val;
+		}
+		sums[i] = summary;
+		if (!is_na[i] && (summary > INT_MAX || summary < R_INT_MIN))
+			overflow = TRUE;
+		prev_end = end;
+	}
+	SEXP ans;
+	if (overflow) {
+		ans = allocVector(REALSXP, ans_len);
+		for (int i = 0; i < ans_len; i++)
+			REAL(ans)[i] = is_na[i] ? NA_REAL : sums[i];
+	} else {
+		ans = allocVector(INTSXP, ans_len);
+		for (int i = 0; i < ans_len; i++)
+			INTEGER(ans)[i] = is_na[i] ? NA_INTEGER : (int) sums[i];
+	}
+	SET_NAMES(ans, _get_CompressedList_names(x));
+	return ans;
 }
 
 /* --- .Call ENTRY POINT --- */
