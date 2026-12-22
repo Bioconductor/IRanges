@@ -12,6 +12,48 @@ test_AtomicList_GroupGenerics <- function() {
     }
 }
 
+test_AtomicList_cumsum_with_empty_elements <- function() {
+    ## https://github.com/Bioconductor/S4Vectors/issues/115
+    for (compress in c(TRUE, FALSE)) {
+        makeRleList <- function(...)
+            do.call("RleList", c(list(...), list(compress=compress)))
+
+        list1 <- makeRleList(Rle(), Rle(1), Rle(1))
+        ans1 <- cumsum(list1)
+        checkIdentical(length(ans1[[1L]]), 0L)
+        checkIdentical(as.numeric(ans1[[2L]]), 1)
+        checkIdentical(as.numeric(ans1[[3L]]), 1)
+
+        list2 <- makeRleList(Rle(1), Rle(), Rle(1))
+        ans2 <- cumsum(list2)
+        checkIdentical(as.numeric(ans2[[1L]]), 1)
+        checkIdentical(length(ans2[[2L]]), 0L)
+        checkIdentical(as.numeric(ans2[[3L]]), 1)
+
+        ## This used to fail with "subscript contains out-of-bounds
+        ## indices" when the *last* list element was empty.
+        list3 <- makeRleList(Rle(1), Rle(1), Rle())
+        ans3 <- cumsum(list3)
+        checkIdentical(as.numeric(ans3[[1L]]), 1)
+        checkIdentical(as.numeric(ans3[[2L]]), 1)
+        checkIdentical(length(ans3[[3L]]), 0L)
+
+        ## More than one trailing empty element.
+        list4 <- makeRleList(Rle(1), Rle(), Rle())
+        ans4 <- cumsum(list4)
+        checkIdentical(as.numeric(ans4[[1L]]), 1)
+        checkIdentical(length(ans4[[2L]]), 0L)
+        checkIdentical(length(ans4[[3L]]), 0L)
+
+        ## All elements empty, and a totally empty list.
+        list5 <- makeRleList(Rle(), Rle(), Rle())
+        ans5 <- cumsum(list5)
+        checkIdentical(length(ans5), 3L)
+        checkTrue(all(elementNROWS(ans5) == 0L))
+        checkIdentical(length(cumsum(makeRleList())), 0L)
+    }
+}
+
 test_AtomicList_logical <- function() {
     vec1 <- c(TRUE,NA,FALSE, NA)
     vec2 <- c(TRUE,TRUE,FALSE,FALSE,TRUE,FALSE,TRUE,TRUE,TRUE)

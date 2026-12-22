@@ -1,3 +1,14 @@
+CHANGES IN VERSION 2.49.0
+-------------------------
+
+BUG FIXES
+
+    o Fix cumsum() on a CompressedAtomicList (e.g. a RleList) with an
+      empty (width-0) list element in terminal position, which was
+      failing with "subscript contains out-of-bounds indices".
+      See #115.
+
+
 CHANGES IN VERSION 2.48.0
 -------------------------
 

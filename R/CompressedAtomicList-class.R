@@ -302,10 +302,24 @@ setMethod("Math", "CompressedAtomicList",
 setMethod("cumsum", "CompressedAtomicList",
           function(x) {
               xunlist <- unlist(x, use.names=FALSE)
-              xcumsum <- cumsum(as.numeric(xunlist))
-              partition <- PartitioningByEnd(x)
-              ans <- xcumsum - rep(xcumsum[start(partition)] -
-                  xunlist[start(partition)], width(partition))
+              if (length(xunlist) == 0L) {
+                  ans <- numeric(0)
+              } else {
+                  xcumsum <- cumsum(as.numeric(xunlist))
+                  partition <- PartitioningByEnd(x)
+                  part_start <- start(partition)
+                  part_width <- width(partition)
+                  ## A width-0 list element (e.g. the list's last element
+                  ## being empty) can have a 'start' that falls one past
+                  ## the end of 'x'. The offset looked up for such an
+                  ## element is never actually used in 'ans' below (it
+                  ## contributes 0 elements via rep(..., part_width)), so
+                  ## substitute a valid index to avoid an out-of-bounds
+                  ## subscript.
+                  part_start[part_width == 0L] <- 1L
+                  ans <- xcumsum - rep(xcumsum[part_start] -
+                      xunlist[part_start], part_width)
+              }
               relist(ans, x)
           })
 
