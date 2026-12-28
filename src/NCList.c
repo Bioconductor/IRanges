@@ -1345,9 +1345,10 @@ static int find_landing_child(const NCList *nclist, const Backpack *backpack)
 }
 
 /* Non-recursive version of NCList_get_y_overlaps_rec(). */
-static void NCList_get_y_overlaps(const NCList *top_nclist,
+static void NCList_get_y_overlaps(const void *x_nclist,
 				  const Backpack *backpack)
 {
+	const NCList *top_nclist = (const NCList *) x_nclist;
 	/* Incomplete top-down walk: only a pruned version of the full tree
 	   (i.e. a subtree starting at the same top node) will be visited. */
 	NCListWalkingStack *stack = get_empty_walking_stack();
@@ -1417,6 +1418,13 @@ static void NCListAsINTSXP_get_y_overlaps_rec(const int *x_nclist,
 	return;
 }
 
+static void NCListAsINTSXP_get_y_overlaps(const void *x_nclist,
+					  const Backpack *backpack)
+{
+	NCListAsINTSXP_get_y_overlaps_rec((const int *) x_nclist, backpack);
+	return;
+}
+
 
 /****************************************************************************
  * find_overlaps()
@@ -1449,12 +1457,10 @@ static void find_overlaps(
 			build_NCList(&nclist, s_start_p, s_end_p,
 					      s_subset_p, s_len);
 		pp = &nclist;
-		get_y_overlaps_fun =
-		    (GetYOverlapsFunType) NCList_get_y_overlaps;
+		get_y_overlaps_fun = NCList_get_y_overlaps;
 	} else {
 		pp = INTEGER(nclist_sxp);
-		get_y_overlaps_fun =
-		    (GetYOverlapsFunType) NCListAsINTSXP_get_y_overlaps_rec;
+		get_y_overlaps_fun = NCListAsINTSXP_get_y_overlaps;
 	}
 	pp_find_overlaps(
 		q_start_p, q_end_p, q_space_p, q_subset_p, q_len,
